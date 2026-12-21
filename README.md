@@ -72,7 +72,7 @@ Firing 15 rapid failed login requests at `/api/login` returned `HTTP 401` every 
 
 ```bash
 # 1. Clone the repo
-git clone [https://github.com/ankitkumar-0001/finvault-vapt.git](https://github.com/ankitkumar-0001/finvault-vapt.git)
+git clone https://github.com/ankitkumar-0001/finvault-vapt.git
 cd finvault-vapt
 
 # 2. Install packages
