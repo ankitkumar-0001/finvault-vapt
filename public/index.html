@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FinVault — Banking Portal</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            margin: 0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: #1e293b;
+            padding: 24px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border: 1px solid #334155;
+        }
+
+        h1,
+        h2,
+        h3 {
+            margin-top: 0;
+            color: #38bdf8;
+        }
+
+        input,
+        button {
+            padding: 10px 12px;
+            border-radius: 6px;
+            border: 1px solid #475569;
+            margin: 6px 0;
+            font-size: 14px;
+        }
+
+        input {
+            background: #0f172a;
+            color: #fff;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #0284c7;
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        button:hover {
+            background: #0369a1;
+        }
+
+        button.danger {
+            background: #dc2626;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 10px;
+            border-bottom: 1px solid #334155;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .badge {
+            background: #334155;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #errorMsg {
+            color: #f87171;
+            margin-top: 8px;
+        }
+
+        #receiptBox {
+            background: #0f172a;
+            padding: 12px;
+            border-radius: 6px;
+            margin-top: 10px;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>FinVault Banking Portal</h1>
+
+        <!-- LOGIN SECTION -->
+        <div id="loginCard" class="card">
+            <h2>Sign In</h2>
+            <input id="username" type="text" placeholder="Username (e.g. alice)" />
+            <input id="password" type="password" placeholder="Password (e.g. alice123)" />
+            <button onclick="login()">Login</button>
+            <div id="errorMsg"></div>
+        </div>
+
+        <!-- DASHBOARD SECTION -->
+        <div id="dashboard" class="hidden">
+            <div class="card row">
+                <div>
+                    <h2 id="welcomeUser" style="margin-bottom: 4px;"></h2>
+                    <span id="userRole" class="badge"></span>
+                    <span id="userBalance" class="badge" style="margin-left: 8px;"></span>
+                </div>
+                <button class="danger" onclick="logout()">Logout</button>
+            </div>
+
+            <!-- NEW TRANSACTION (STORED XSS TARGET) -->
+            <div class="card">
+                <h3>New Transfer</h3>
+                <input id="recipient" type="text" placeholder="Recipient Name" />
+                <input id="amount" type="number" placeholder="Amount (INR)" />
+                <input id="note" type="text" placeholder="Transaction Note" />
+                <button onclick="createTransaction()">Send Money</button>
+            </div>
+
+            <!-- TRANSACTION RECEIPT LOOKUP (IDOR TARGET) -->
+            <div class="card">
+                <h3>Lookup Transaction Receipt by ID</h3>
+                <input id="txId" type="number" placeholder="Enter Transaction ID (e.g. 101)" />
+                <button onclick="lookupTransaction()">View Receipt</button>
+                <div id="receiptBox" class="hidden"></div>
+            </div>
+
+            <!-- TRANSACTIONS LIST -->
+            <div class="card">
+                <h3>Your Transactions</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Recipient</th>
+                            <th>Amount</th>
+                            <th>Note</th>
+                        </tr>
+                    </thead>
+                    <tbody id="txTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                document.getElementById('errorMsg').textContent = data.error || 'Login failed';
+                return;
+            }
+            document.getElementById('errorMsg').textContent = '';
+            document.getElementById('loginCard').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            document.getElementById('welcomeUser').textContent = `Welcome, ${data.user.username}`;
+            document.getElementById('userRole').textContent = `Role: ${data.user.role}`;
+            document.getElementById('userBalance').textContent = `Balance: ₹${data.user.balance}`;
+            loadTransactions();
+        }
+
+        async function logout() {
+            await fetch('/api/logout', { method: 'POST' });
+            location.reload();
+        }
+
+        async function loadTransactions() {
+            const res = await fetch('/api/transactions');
+            const rows = await res.json();
+            const tbody = document.getElementById('txTableBody');
+            tbody.innerHTML = '';
+            rows.forEach(tx => {
+                const tr = document.createElement('tr');
+                // [VULN 3] Intentionally using innerHTML so Stored XSS executes in the browser
+                tr.innerHTML = `
+          <td>${tx.id}</td>
+          <td>${tx.recipient}</td>
+          <td>₹${tx.amount}</td>
+          <td>${tx.note}</td>
+        `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function createTransaction() {
+            const recipient = document.getElementById('recipient').value;
+            const amount = parseFloat(document.getElementById('amount').value);
+            const note = document.getElementById('note').value;
+            await fetch('/api/transactions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ recipient, amount, note })
+            });
+            document.getElementById('recipient').value = '';
+            document.getElementById('amount').value = '';
+            document.getElementById('note').value = '';
+            loadTransactions();
+        }
+
+        async function lookupTransaction() {
+            const id = document.getElementById('txId').value;
+            const res = await fetch(`/api/transactions/${id}`);
+            const data = await res.json();
+            const box = document.getElementById('receiptBox');
+            box.classList.remove('hidden');
+            box.textContent = JSON.stringify(data, null, 2);
+        }
+    </script>
+</body>
+
+</html>
