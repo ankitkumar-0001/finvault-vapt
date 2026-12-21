@@ -15,6 +15,7 @@ app.use(helmet({
         directives: {
             defaultSrc: ["'self'"],
             scriptSrc: ["'self'", "'unsafe-inline'"], // allows our inline UI script, blocks external scripts
+            scriptSrcAttr: ["'unsafe-inline'"],
             objectSrc: ["'none'"]
         }
     }
