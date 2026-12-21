@@ -85,10 +85,10 @@ cp .env.example .env
 # 4. Seed the SQLite database and start the server
 node database.js
 node server.js
-
+```
 The app will run at `http://localhost:3000`.
 
-```
+---
 
 ## What I Learned
 * **Why `HttpOnly` matters:** Even if XSS happens, `HttpOnly` stops JavaScript from stealing the session cookie—and using `textContent` stops the XSS in the first place.
